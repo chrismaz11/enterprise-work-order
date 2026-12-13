@@ -1,0 +1,73 @@
+{
+  "routes": [
+    "/dashboard",
+    "/clients",
+    "/documents"
+  ],
+  "required_workflows": [
+    {
+      "name": "Add New Client",
+      "properties": [
+        "validates",
+        "persists",
+        "reloads",
+        "permission_checked",
+        "duplicate_handled"
+      ],
+      "screens_required": true
+    },
+    {
+      "name": "Document drag-and-drop",
+      "properties": [
+        "classification",
+        "record_matching",
+        "human_review",
+        "persists",
+        "error_recovery",
+        "audit_evidence",
+        "tenant_isolation"
+      ]
+    }
+  ],
+  "controls": [
+    {
+      "name": "Add New Client",
+      "type": "form",
+      "implementation": "persistent",
+      "validates": true,
+      "persists": true,
+      "reloads": true,
+      "permission_checked": true,
+      "duplicate_handled": true,
+      "appears_on_screens": [
+        "/dashboard",
+        "/clients"
+      ]
+    },
+    {
+      "name": "Bulk client import",
+      "type": "file-uploader",
+      "implementation": "persistent",
+      "parses_file": true,
+      "persists": true,
+      "validates": true,
+      "permission_checked": true,
+      "duplicate_handled": true,
+      "tenant_isolation": true,
+      "error_recovery": true,
+      "audit_evidence": true
+    },
+    {
+      "name": "Document drag-and-drop",
+      "type": "drop-zone",
+      "implementation": "persistent",
+      "classification": true,
+      "human_review": true,
+      "persists": true,
+      "error_recovery": true,
+      "audit_evidence": true,
+      "tenant_isolation": true,
+      "record_matching": true
+    }
+  ]
+}

@@ -1,0 +1,139 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/enterprise-work-orders/work-order.schema.json",
+  "title": "Enterprise Work Order Canonical State",
+  "type": "object",
+  "required": [
+    "$schema",
+    "schema_version",
+    "work_order_id",
+    "version",
+    "title",
+    "objective",
+    "owning_project",
+    "governing_instructions",
+    "request_type",
+    "execution_mode",
+    "lifecycle_status",
+    "requester",
+    "approvers",
+    "authorization_scope",
+    "protected_resources",
+    "assumptions",
+    "decisions",
+    "unresolved_questions",
+    "requirements",
+    "acceptance_criteria",
+    "implementation_slices",
+    "dependencies",
+    "risks",
+    "evidence_records",
+    "approval_gates",
+    "blocked_reasons",
+    "approved_exceptions",
+    "change_log",
+    "final_completion_decision"
+  ],
+  "properties": {
+    "$schema": {"type": "string"},
+    "schema_version": {"const": "1.0.0"},
+    "work_order_id": {"type": "string", "minLength": 1},
+    "version": {"type": "integer", "minimum": 1},
+    "title": {"type": "string", "minLength": 1},
+    "objective": {"type": "string", "minLength": 1},
+    "owning_project": {
+      "type": "object",
+      "required": ["name", "repository", "ownership_boundary"],
+      "properties": {
+        "name": {"type": "string", "minLength": 1},
+        "repository": {"type": "string", "minLength": 1},
+        "ownership_boundary": {"type": "string", "minLength": 1}
+      },
+      "additionalProperties": true
+    },
+    "governing_instructions": {"type": "array", "items": {"type": "object"}},
+    "request_type": {"type": "string", "minLength": 1},
+    "product_acceptance": {
+      "type": "object",
+      "required": ["baselines", "revision"],
+      "properties": {
+        "revision": {"type": ["null", "string"], "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$"},
+        "baselines": {
+          "type": "array", "items": {
+            "type": "object", "required": ["approval_id", "approver", "criteria", "recorded_at"],
+            "properties": {
+              "approval_id": {"type": "string", "minLength": 1},
+              "approver": {"type": "string", "minLength": 1},
+              "criteria": {"$ref": "#/properties/acceptance_criteria"},
+              "recorded_at": {"type": "string", "minLength": 1}
+            }
+          }
+        }
+      }
+    },
+    "execution_mode": {"enum": ["PLANNING", "REVIEW", "IMPLEMENTATION", "VALIDATION", "MONITORING", "RELEASE"]},
+    "lifecycle_status": {"enum": ["DRAFT", "AWAITING_DECISIONS", "APPROVED", "IN_PROGRESS", "VALIDATING", "BLOCKED", "INCOMPLETE", "APPROVED_EXCEPTION", "COMPLETE"]},
+    "requester": {"type": "string", "minLength": 1},
+    "approvers": {"type": "array", "items": {"type": "object"}},
+    "authorization_scope": {
+      "type": "object",
+      "required": ["allowed", "ask_first", "disallowed"],
+      "properties": {
+        "allowed": {"type": "array", "items": {"type": "string"}},
+        "ask_first": {"type": "array", "items": {"type": "string"}},
+        "disallowed": {"type": "array", "items": {"type": "string"}}
+      },
+      "additionalProperties": true
+    },
+    "protected_resources": {"type": "array", "items": {"type": "string"}},
+    "assumptions": {"type": "array", "items": {"type": "object"}},
+    "decisions": {"type": "array", "items": {"type": "object"}},
+    "unresolved_questions": {"type": "array", "items": {"type": "object"}},
+    "requirements": {"type": "array", "items": {"type": "object"}},
+    "acceptance_criteria": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "criterion", "mandatory", "required_environment"],
+        "properties": {
+          "id": {"type": "string", "minLength": 1},
+          "criterion": {"type": "string", "minLength": 1},
+          "mandatory": {"type": "boolean"},
+          "required_environment": {"enum": ["LOCAL", "CI", "PREVIEW", "STAGING", "LIVE"]}
+        },
+        "additionalProperties": true
+      }
+    },
+    "implementation_slices": {"type": "array", "items": {"type": "object"}},
+    "dependencies": {"type": "array", "items": {"type": "object"}},
+    "risks": {"type": "array", "items": {"type": "object"}},
+    "evidence_records": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["criterion_id", "environment", "outcome"],
+        "properties": {
+          "criterion_id": {"type": "string", "minLength": 1},
+          "environment": {"enum": ["LOCAL", "CI", "PREVIEW", "STAGING", "LIVE"]},
+          "outcome": {"enum": ["PASS", "FAIL", "BLOCKED", "UNVERIFIED"]},
+          "revision": {"type": "string", "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$"},
+          "baseline_id": {"type": "string", "minLength": 1}
+        },
+        "additionalProperties": true
+      }
+    },
+    "approval_gates": {"type": "array", "items": {"type": "object"}},
+    "blocked_reasons": {"type": "array", "items": {"type": "object"}},
+    "approved_exceptions": {"type": "array", "items": {"type": "object"}},
+    "change_log": {"type": "array", "items": {"type": "object"}},
+    "final_completion_decision": {"type": ["string", "null"]}
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"request_type": {"const": "PRODUCT_ACCEPTANCE"}}},
+      "then": {"required": ["product_acceptance"]},
+      "else": {"not": {"required": ["product_acceptance"]}}
+    }
+  ],
+  "additionalProperties": true
+}

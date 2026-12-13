@@ -1,0 +1,20 @@
+# AGENTS.local.md — project-specific rules for <project>
+
+Copy to your repository root as `AGENTS.local.md`. Loaded in addition to the core AGENTS.md for work in this repository only. It may add targets, commands and stricter rules; it may not relax anything in the core §1–§3. Keep real account ids here or in `work-orders/targets.json`, never in the shared skill.
+
+## Read first
+- <docs that must be read in full before any task here>
+
+## Targets (must match work-orders/targets.json)
+- Production: <cloud project / account>
+- Data: <database project ref>
+- Retired / rollback-only / forbidden: <list>
+
+## Project rules
+- <tenant scoping, integrations, domain rules>
+
+## Off unless the owner says otherwise
+- <features or providers>
+
+## Commands
+- Build: <cmd>  Test: <cmd>  Lint: <cmd or "none">

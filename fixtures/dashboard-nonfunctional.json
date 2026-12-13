@@ -1,0 +1,53 @@
+{
+  "routes": [
+    "/dashboard",
+    "/clients",
+    "/documents"
+  ],
+  "required_workflows": [
+    {
+      "name": "Add New Client",
+      "properties": [
+        "validates",
+        "persists",
+        "reloads",
+        "permission_checked",
+        "duplicate_handled"
+      ],
+      "screens_required": true
+    },
+    {
+      "name": "Document drag-and-drop",
+      "properties": [
+        "classification",
+        "record_matching",
+        "human_review",
+        "persists",
+        "error_recovery",
+        "audit_evidence",
+        "tenant_isolation"
+      ]
+    }
+  ],
+  "controls": [
+    {
+      "name": "Bulk client import",
+      "type": "file-uploader",
+      "implementation": "preview",
+      "parses_file": true,
+      "persists": false
+    },
+    {
+      "name": "Document drag-and-drop",
+      "type": "drop-zone",
+      "implementation": "local-state",
+      "classification": false,
+      "human_review": false,
+      "persists": false,
+      "error_recovery": false,
+      "audit_evidence": false,
+      "tenant_isolation": false,
+      "record_matching": false
+    }
+  ]
+}

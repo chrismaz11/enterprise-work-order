@@ -1,0 +1,6 @@
+interface:
+  display_name: "Enterprise Work Orders"
+  short_description: "Execute authorized work through durable state, evidence, and approval gates."
+  default_prompt: "Create or resume a canonical work order, inspect context, apply the recorded interactive or researched autopilot decision policy, execute only authorized in-scope work, and report evidence honestly."
+policy:
+  allow_implicit_invocation: true
