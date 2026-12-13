@@ -5,7 +5,7 @@ description: "Create, execute, verify, resume, and close enterprise work orders 
 
 # Enterprise Work Orders V8.6
 
-Works with Claude Code, Codex and any agent that reads `SKILL.md` and `AGENTS.md`. Licensed Apache-2.0; see `README.md` for installation.
+Works with Claude Code, Codex and any agent that reads `SKILL.md` and `AGENTS.md`. Licensed Apache-2.0; installation and source: https://github.com/chrismaz11/enterprise-work-order
 
 > **Control plane:** the canonical source of truth is a validated JSON work-order state file managed by `scripts/work_order.py` (Python 3 standard library only). Chat, PR descriptions and generated Markdown are summaries only. The repository's root `AGENTS.md` carries the always-on core of these rules (start from `templates/AGENTS.md` in this skill); this skill carries the full process. Where they differ, the stricter rule wins.
 

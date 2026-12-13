@@ -1,0 +1,14 @@
+{
+  "name": "enterprise-work-orders",
+  "displayName": "Enterprise Work Orders",
+  "version": "8.6.0",
+  "description": "Turns software requests into auditable work orders for AI coding agents: scoped, authorized, built in verifiable increments, and closed only on evidence.",
+  "author": {
+    "name": "Lake View Labs LLC",
+    "url": "https://lakeviewlabs.org"
+  },
+  "homepage": "https://github.com/chrismaz11/enterprise-work-order",
+  "repository": "https://github.com/chrismaz11/enterprise-work-order",
+  "license": "Apache-2.0",
+  "keywords": ["work-orders", "governance", "testing", "code-review", "security", "evidence", "planning"]
+}

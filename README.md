@@ -15,20 +15,27 @@ It exists because agent builds kept "passing" while the product was hollow: gree
 
 ## Install
 
-**Claude Code (per project):** copy this folder to `.claude/skills/enterprise-work-orders/`. Then copy `templates/AGENTS.md` to the repository root, and add a `CLAUDE.md` containing `@AGENTS.md`.
+**Claude Code (plugin, recommended):**
 
-**Claude Code (all projects):** copy this folder to `~/.claude/skills/enterprise-work-orders/`.
+```
+/plugin marketplace add chrismaz11/enterprise-work-order
+/plugin install enterprise-work-orders@lake-view-labs
+```
 
-**Codex:** copy this folder to `.agents/skills/enterprise-work-orders/` (or `~/.agents/skills/`), and `templates/AGENTS.md` to the repository root (or `~/.codex/AGENTS.md`).
+**Any agent that supports the Agent Skills format (one command):**
 
-**Claude apps:** zip the folder and upload it as a skill.
+```bash
+npx skills add chrismaz11/enterprise-work-order
+```
 
-Optional: copy `templates/AGENTS.local.md.example` to `AGENTS.local.md` for project-specific targets and commands.
+**Manual:** copy `skills/enterprise-work-orders/` to `.claude/skills/enterprise-work-orders/` (Claude Code), `.agents/skills/enterprise-work-orders/` (Codex), or the matching user-level folder. For the Claude apps, download `enterprise-work-orders.skill` from the latest release and upload it as a skill.
+
+**Then, in each repository:** copy `skills/enterprise-work-orders/templates/AGENTS.md` to the repository root (Claude Code: also add a `CLAUDE.md` containing `@AGENTS.md`). Optional: copy `templates/AGENTS.local.md.example` to `AGENTS.local.md` for project-specific targets and commands.
 
 ## Quick start
 
 ```bash
-ENGINE=.claude/skills/enterprise-work-orders/scripts/work_order.py
+ENGINE=<path to the installed skill>/scripts/work_order.py
 python3 "$ENGINE" init --state work-orders/WO-2026-01-01-example.json \
   --id WO-2026-01-01-example --title "Example" \
   --objective "Add tenant-scoped export" --mode IMPLEMENTATION --repository .
@@ -48,9 +55,17 @@ Then ask your agent to "plan this as a work order" or "plan the whole build" (bo
 | House code style | Not imposed | Opt in per repo with a `STYLE.md` |
 | Dependency licenses | MIT, Apache-2.0, BSD, ISC allowed; copyleft ask-first | `work-orders/guardrails.md` |
 
+## What it runs, sends and stores
+
+- **Runs:** one local script, `skills/enterprise-work-orders/scripts/work_order.py`, using the Python 3 standard library only, when the agent invokes it. No hooks, no MCP servers, no background processes, no package installs.
+- **Sends:** nothing. The plugin makes no network calls and has no telemetry.
+- **Stores:** work-order state and reports as files in your repository under `work-orders/`. It never stores secrets; the engine refuses credential-shaped values.
+- **Changes Claude's permissions:** no. The skill tells the agent to ask before gated actions (merge, deploy, spend, delete, send, credentials) and to record your answer.
+
 ## Tests
 
 ```bash
+cd skills/enterprise-work-orders
 python3 -m unittest discover -s tests -p 'test_*.py'
 python3 tests/forward_test.py --artifacts /tmp/ewo-forward
 ```
