@@ -15,6 +15,16 @@ It exists because agent builds kept "passing" while the product was hollow: gree
 
 ## Install
 
+**One command (any agent that supports the Agent Skills format):**
+
+```bash
+npx skills add chrismaz11/enterprise-work-order
+```
+
+Then copy `templates/AGENTS.md` to your repository root.
+
+**Manual install:**
+
 **Claude Code (per project):** copy this folder to `.claude/skills/enterprise-work-orders/`. Then copy `templates/AGENTS.md` to the repository root, and add a `CLAUDE.md` containing `@AGENTS.md`.
 
 **Claude Code (all projects):** copy this folder to `~/.claude/skills/enterprise-work-orders/`.
