@@ -1,0 +1,17 @@
+{
+  "name": "lake-view-labs",
+  "owner": {
+    "name": "Lake View Labs LLC",
+    "url": "https://lakeviewlabs.org"
+  },
+  "plugins": [
+    {
+      "name": "enterprise-work-orders",
+      "source": "./",
+      "description": "Turns software requests into auditable work orders for AI coding agents: scoped, authorized, built in verifiable increments, and closed only on evidence."
+    }
+  ],
+  "metadata": {
+    "description": "Lake View Labs plugins for AI-assisted software delivery."
+  }
+}
