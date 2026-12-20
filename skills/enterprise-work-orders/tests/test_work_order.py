@@ -17,6 +17,8 @@ from work_order import (  # noqa: E402
     WorkOrderError,
     main,
     audit_workflow,
+    check_gap_register,
+    validate_run_charter,
     check_transition,
     default_state,
     exception_for,
@@ -385,6 +387,107 @@ class WorkOrderEngineTests(unittest.TestCase):
                 archive.writestr("references/unlisted.md", "not in the manifest")
             errors = validate_package(package, Path(directory) / "extracted")
             self.assertTrue(any("references/unlisted.md" in error for error in errors), errors)
+
+
+class AuditAndUnattendedTests(unittest.TestCase):
+    """Gap-register and run-charter checks: each test calls product code and has a case that must fail."""
+
+    FIX = ROOT / "fixtures"
+
+    def register(self):
+        return json.loads((self.FIX / "gap-register.json").read_text())
+
+    def charter(self):
+        return json.loads((self.FIX / "run-charter.json").read_text())
+
+    @staticmethod
+    def codes(findings, severity=None):
+        return {f["code"] for f in findings if severity is None or f["severity"] == severity}
+
+    def approved_state(self, approval_id="grill-WO-2026-01-04-example"):
+        state = default_state("WO-t", "T", "Objective.", "IMPLEMENTATION", "/tmp/t")
+        state["approval_gates"].append({"id": approval_id, "action": "AUTONOMY", "status": "APPROVED", "approver": "owner", "timestamp": "2026-01-01T00:00:00Z"})
+        return state
+
+    # gap register
+    def test_fixture_register_has_no_critical_finding(self):
+        findings = check_gap_register(self.register())
+        self.assertEqual(self.codes(findings, "CRITICAL"), set())
+        self.assertIn("AREAS_NOT_CHECKED", self.codes(findings, "WARNING"))
+
+    def test_register_must_declare_what_it_examined(self):
+        reg = self.register(); del reg["coverage"]
+        self.assertIn("NO_COVERAGE_DECLARATION", self.codes(check_gap_register(reg), "CRITICAL"))
+
+    def test_gap_without_evidence_is_rejected(self):
+        reg = self.register(); reg["gaps"][0]["evidence"] = []
+        self.assertIn("NO_EVIDENCE", self.codes(check_gap_register(reg), "CRITICAL"))
+
+    def test_fixed_gap_needs_fix_evidence_at_the_required_environment(self):
+        reg = self.register()
+        reg["gaps"][1]["evidence"] = [reg["gaps"][1]["evidence"][0]]  # observation only
+        self.assertIn("FIXED_WITHOUT_PROOF", self.codes(check_gap_register(reg), "CRITICAL"))
+        reg = self.register(); reg["gaps"][1]["required_environment"] = "LIVE"  # fix proven only at CI
+        self.assertIn("FIXED_WITHOUT_PROOF", self.codes(check_gap_register(reg), "CRITICAL"))
+
+    def test_accepted_gap_needs_an_owner_exception_and_ids_must_be_unique(self):
+        reg = self.register(); reg["gaps"][2]["exception"] = ""
+        self.assertIn("ACCEPTED_WITHOUT_EXCEPTION", self.codes(check_gap_register(reg), "CRITICAL"))
+        reg = self.register(); reg["gaps"][1]["id"] = "G-001"
+        self.assertIn("DUPLICATE_GAP_ID", self.codes(check_gap_register(reg), "CRITICAL"))
+
+    def test_severe_gap_on_unverified_evidence_only_is_flagged_and_secrets_are_refused(self):
+        reg = self.register(); reg["gaps"][0]["evidence"][0]["environment"] = "UNVERIFIED"
+        self.assertIn("UNOBSERVED_SEVERE_GAP", self.codes(check_gap_register(reg), "WARNING"))
+        reg = self.register(); reg["gaps"][0]["title"] = "api_" + "key = " + "x" * 24  # built at run time so no scanner sees a literal
+        self.assertIn("SECRET_IN_REGISTER", self.codes(check_gap_register(reg), "CRITICAL"))
+
+    def test_register_command_exit_code_follows_findings(self):
+        with tempfile.TemporaryDirectory() as directory:
+            good, bad, out = Path(directory) / "good.json", Path(directory) / "bad.json", Path(directory) / "out.json"
+            good.write_text(json.dumps(self.register()))
+            broken = self.register(); broken["gaps"][0]["severity"] = "URGENT"; bad.write_text(json.dumps(broken))
+            self.assertEqual(main(["check-gap-register", "--register", str(good), "--output", str(out)]), 0)
+            self.assertEqual(main(["check-gap-register", "--register", str(bad), "--output", str(out)]), 1)
+            self.assertIn("BAD_SEVERITY", out.read_text())
+
+    # run charter
+    def test_fixture_charter_is_safe_and_matches_the_recorded_approval(self):
+        self.assertEqual(self.codes(validate_run_charter(self.charter()), "CRITICAL"), set())
+        self.assertEqual(self.codes(validate_run_charter(self.charter(), self.approved_state()), "CRITICAL"), set())
+
+    def test_charter_never_allows_gated_actions_and_only_allowlisted_ones(self):
+        for gated in ("merge", "deploy", "MIGRATION", "send_email"):
+            ch = self.charter(); ch["allowed_actions"].append(gated)
+            self.assertIn("GATED_ACTION_IN_CHARTER", self.codes(validate_run_charter(ch), "CRITICAL"), gated)
+        ch = self.charter(); ch["allowed_actions"].append("run_any_shell_command")
+        self.assertIn("ACTION_NOT_ALLOWLISTED", self.codes(validate_run_charter(ch), "CRITICAL"))
+
+    def test_charter_needs_window_budget_stops_checkpoints_and_kill_switch(self):
+        ch = self.charter(); ch["window"]["max_wall_clock_minutes"] = 5000
+        self.assertIn("BAD_WINDOW", self.codes(validate_run_charter(ch), "CRITICAL"))
+        ch = self.charter(); del ch["budget"]
+        self.assertIn("BAD_BUDGET", self.codes(validate_run_charter(ch), "CRITICAL"))
+        ch = self.charter(); ch["stop_conditions"] = ["one", "two"]
+        self.assertIn("TOO_FEW_STOP_CONDITIONS", self.codes(validate_run_charter(ch), "CRITICAL"))
+        ch = self.charter(); del ch["checkpoints"]
+        self.assertIn("NO_CHECKPOINTS", self.codes(validate_run_charter(ch), "CRITICAL"))
+        ch = self.charter(); ch["kill_switch"] = ""
+        self.assertIn("MISSING_FIELD", self.codes(validate_run_charter(ch), "CRITICAL"))
+
+    def test_charter_is_refused_without_the_owners_autonomy_approval(self):
+        bare = default_state("WO-t", "T", "Objective.", "IMPLEMENTATION", "/tmp/t")
+        self.assertIn("AUTONOMY_NOT_APPROVED", self.codes(validate_run_charter(self.charter(), bare), "CRITICAL"))
+        wrong = self.approved_state("grill-some-other-order")
+        self.assertIn("AUTONOMY_APPROVAL_MISMATCH", self.codes(validate_run_charter(self.charter(), wrong), "CRITICAL"))
+
+    def test_charter_command_exit_code_follows_findings(self):
+        with tempfile.TemporaryDirectory() as directory:
+            d = Path(directory); out = d / "out.json"
+            (d / "ok.json").write_text(json.dumps(self.charter()))
+            bad = self.charter(); bad["allowed_actions"].append("merge"); (d / "bad.json").write_text(json.dumps(bad))
+            self.assertEqual(main(["validate-charter", "--charter", str(d / "ok.json"), "--output", str(out)]), 0)
+            self.assertEqual(main(["validate-charter", "--charter", str(d / "bad.json"), "--output", str(out)]), 1)
 
 
 if __name__ == "__main__":

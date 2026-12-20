@@ -578,6 +578,172 @@ def audit_workflow(inventory: dict[str, Any]) -> list[dict[str, str]]:
     return findings
 
 
+GAP_SEVERITIES = {"CRITICAL", "HIGH", "MEDIUM", "LOW"}
+GAP_STATUSES = {"OPEN", "IN_ORDER", "FIXED", "ACCEPTED", "NOT_A_GAP"}
+GAP_AREAS = {"tenancy", "auth", "data", "ui", "ai", "infra", "ops", "security", "tests", "docs", "other"}
+# An unattended run may use only these actions. Everything else is refused (allowlist, not denylist).
+SAFE_RUN_ACTIONS = {
+    "read_repo", "edit_files", "run_tests", "run_builds", "create_branch", "commit",
+    "push_feature_branch", "open_draft_pr", "update_draft_pr", "write_work_order_files",
+    "read_only_web_research",
+}
+GATED_ACTION_WORDS = {
+    "deploy", "deployment", "merge", "migrate", "migration", "spend", "spending", "delete", "deletion",
+    "install", "installation", "replace", "replacement", "send_email", "external_communication",
+    "credential_change", "production_data", "push_to_main", "autonomy",
+}
+MAX_RUN_MINUTES = 1440
+
+
+def _finding(severity: str, code: str, message: str) -> dict[str, str]:
+    return {"severity": severity, "code": code, "message": message}
+
+
+def check_gap_register(register: Any) -> list[dict[str, str]]:
+    """Validate a gap register produced by auditing existing software.
+
+    A register is honest only if it declares what it examined and what it did not,
+    gives every gap evidence with an environment, and closes a gap only with fix
+    evidence at the required environment. Nothing product-specific is hard-coded.
+    """
+    if not isinstance(register, dict):
+        return [_finding("CRITICAL", "INVALID_REGISTER", "The gap register must be an object.")]
+    findings: list[dict[str, str]] = []
+    for leak in scan_secrets(register):
+        findings.append(_finding("CRITICAL", "SECRET_IN_REGISTER", f"Credential-like content at {leak}."))
+    for key in ("subject", "source_revision", "audited_at"):
+        if not str(register.get(key, "")).strip():
+            findings.append(_finding("CRITICAL", "MISSING_FIELD", f"The register needs '{key}'."))
+    coverage = register.get("coverage")
+    if not isinstance(coverage, dict) or not isinstance(coverage.get("areas_checked"), list) or not coverage["areas_checked"]:
+        findings.append(_finding("CRITICAL", "NO_COVERAGE_DECLARATION", "Declare coverage.areas_checked: a register must say what it examined."))
+    elif "areas_not_checked" not in coverage:
+        findings.append(_finding("WARNING", "NOT_CHECKED_UNDECLARED", "Declare coverage.areas_not_checked (an empty list only if nothing was skipped)."))
+    elif coverage["areas_not_checked"]:
+        findings.append(_finding("WARNING", "AREAS_NOT_CHECKED", "Not examined: " + ", ".join(str(a) for a in coverage["areas_not_checked"]) + ". The register says nothing about them."))
+    gaps = register.get("gaps")
+    if not isinstance(gaps, list):
+        findings.append(_finding("CRITICAL", "INVALID_GAPS", "'gaps' must be a list."))
+        gaps = []
+    elif not gaps:
+        findings.append(_finding("WARNING", "NO_GAPS_FOUND", "An audit that finds nothing is more likely incomplete than perfect; confirm its coverage."))
+    seen: set[str] = set()
+    for gap in gaps:
+        if not isinstance(gap, dict):
+            findings.append(_finding("CRITICAL", "INVALID_GAP", "Each gap must be an object."))
+            continue
+        gid = str(gap.get("id", "")).strip()
+        if not gid:
+            findings.append(_finding("CRITICAL", "MISSING_GAP_ID", "A gap has no id."))
+            gid = "(no id)"
+        elif gid in seen:
+            findings.append(_finding("CRITICAL", "DUPLICATE_GAP_ID", f"{gid} appears more than once."))
+        seen.add(gid)
+        if not str(gap.get("title", "")).strip():
+            findings.append(_finding("CRITICAL", "MISSING_FIELD", f"{gid} needs a title."))
+        if gap.get("area") not in GAP_AREAS:
+            findings.append(_finding("CRITICAL", "BAD_AREA", f"{gid} area must be one of {sorted(GAP_AREAS)}."))
+        severity, status = gap.get("severity"), gap.get("status")
+        if severity not in GAP_SEVERITIES:
+            findings.append(_finding("CRITICAL", "BAD_SEVERITY", f"{gid} severity must be one of {sorted(GAP_SEVERITIES)}."))
+        if status not in GAP_STATUSES:
+            findings.append(_finding("CRITICAL", "BAD_STATUS", f"{gid} status must be one of {sorted(GAP_STATUSES)}."))
+        evidence = gap.get("evidence")
+        best_seen, best_fix = 0, 0
+        if not isinstance(evidence, list) or not evidence:
+            findings.append(_finding("CRITICAL", "NO_EVIDENCE", f"{gid} has no evidence: a gap nobody observed is a guess."))
+        else:
+            for item in evidence:
+                if not isinstance(item, dict) or not str(item.get("ref", "")).strip() or not str(item.get("observed", "")).strip():
+                    findings.append(_finding("CRITICAL", "INVALID_EVIDENCE", f"{gid} evidence needs a re-runnable 'ref' and what was 'observed'."))
+                    continue
+                environment = item.get("environment")
+                if environment == "UNVERIFIED":
+                    continue
+                if environment not in EVIDENCE_LEVELS:
+                    findings.append(_finding("CRITICAL", "INVALID_EVIDENCE", f"{gid} evidence environment must be one of {sorted(EVIDENCE_LEVELS)} or UNVERIFIED."))
+                    continue
+                level = EVIDENCE_LEVELS[environment]
+                best_seen = max(best_seen, level)
+                if item.get("kind") == "fix":
+                    best_fix = max(best_fix, level)
+            if best_seen == 0 and status in {"OPEN", "IN_ORDER"} and severity in {"CRITICAL", "HIGH"}:
+                findings.append(_finding("WARNING", "UNOBSERVED_SEVERE_GAP", f"{gid} is ranked {severity} on unverified evidence only; observe it first."))
+        order = str(gap.get("order", "")).strip()
+        if status == "IN_ORDER" and not order:
+            findings.append(_finding("CRITICAL", "IN_ORDER_WITHOUT_ORDER", f"{gid} is IN_ORDER but names no order."))
+        if status == "FIXED":
+            required = gap.get("required_environment", "CI")
+            if required not in EVIDENCE_LEVELS:
+                findings.append(_finding("CRITICAL", "BAD_REQUIRED_ENVIRONMENT", f"{gid} required_environment must be one of {sorted(EVIDENCE_LEVELS)}."))
+            elif best_fix < EVIDENCE_LEVELS[required]:
+                findings.append(_finding("CRITICAL", "FIXED_WITHOUT_PROOF", f"{gid} is FIXED but has no 'fix' evidence at {required} or higher."))
+            if not order:
+                findings.append(_finding("CRITICAL", "FIXED_WITHOUT_ORDER", f"{gid} is FIXED but names no order that fixed it."))
+        if status == "ACCEPTED" and not str(gap.get("exception", "")).strip():
+            findings.append(_finding("CRITICAL", "ACCEPTED_WITHOUT_EXCEPTION", f"{gid} is ACCEPTED without an owner-approved exception."))
+        if status == "NOT_A_GAP" and not str(gap.get("reason", "")).strip():
+            findings.append(_finding("CRITICAL", "NOT_A_GAP_WITHOUT_REASON", f"{gid} is NOT_A_GAP without a reason."))
+    return findings
+
+
+def validate_run_charter(charter: Any, state: dict[str, Any] | None = None) -> list[dict[str, str]]:
+    """Validate the charter that bounds an unattended run. Fails closed.
+
+    Only allowlisted actions may appear; gated actions never can. The run needs a
+    window, a budget, stop conditions, checkpoints, a report and a kill switch.
+    With ``state``, the owner's recorded AUTONOMY approval must match the charter.
+    """
+    if not isinstance(charter, dict):
+        return [_finding("CRITICAL", "INVALID_CHARTER", "The run charter must be an object.")]
+    findings: list[dict[str, str]] = []
+    for leak in scan_secrets(charter):
+        findings.append(_finding("CRITICAL", "SECRET_IN_CHARTER", f"Credential-like content at {leak}."))
+    for key in ("order", "run_id", "autonomy_approval_id", "kill_switch", "data_boundary"):
+        if not str(charter.get(key, "")).strip():
+            findings.append(_finding("CRITICAL", "MISSING_FIELD", f"The charter needs '{key}'."))
+    report = charter.get("report")
+    if not (isinstance(report, str) and report.strip()) and not (isinstance(report, dict) and report):
+        findings.append(_finding("CRITICAL", "NO_REPORT", "Say where and when the run reports."))
+    window = charter.get("window")
+    minutes = window.get("max_wall_clock_minutes") if isinstance(window, dict) else None
+    if isinstance(minutes, bool) or not isinstance(minutes, int) or not 1 <= minutes <= MAX_RUN_MINUTES:
+        findings.append(_finding("CRITICAL", "BAD_WINDOW", f"window.max_wall_clock_minutes must be a whole number from 1 to {MAX_RUN_MINUTES}."))
+    budget = charter.get("budget") if isinstance(charter.get("budget"), dict) else {}
+    spend = budget.get("max_spend_usd")
+    if isinstance(spend, bool) or not isinstance(spend, (int, float)) or spend < 0:
+        findings.append(_finding("CRITICAL", "BAD_BUDGET", "budget.max_spend_usd must be a number, 0 or more (0 means no spend)."))
+    for key, minimum in (("max_prs", 0), ("max_commits", 1)):
+        value = budget.get(key)
+        if isinstance(value, bool) or not isinstance(value, int) or value < minimum:
+            findings.append(_finding("CRITICAL", "BAD_BUDGET", f"budget.{key} must be a whole number of at least {minimum}."))
+    actions = charter.get("allowed_actions")
+    if not isinstance(actions, list) or not actions:
+        findings.append(_finding("CRITICAL", "NO_ALLOWED_ACTIONS", "List the exact actions this run may take."))
+        actions = []
+    for action in actions:
+        name = str(action).strip().lower()
+        if name.upper() in GATED_ACTIONS or name in GATED_ACTION_WORDS:
+            findings.append(_finding("CRITICAL", "GATED_ACTION_IN_CHARTER", f"'{action}' is a gated action; only the owner can approve it, live, never a charter."))
+        elif name not in SAFE_RUN_ACTIONS:
+            findings.append(_finding("CRITICAL", "ACTION_NOT_ALLOWLISTED", f"'{action}' is not an allowlisted run action ({', '.join(sorted(SAFE_RUN_ACTIONS))})."))
+    stops = charter.get("stop_conditions")
+    if not isinstance(stops, list) or len([s for s in stops if str(s).strip()]) < 3:
+        findings.append(_finding("CRITICAL", "TOO_FEW_STOP_CONDITIONS", "Give at least three stop conditions."))
+    checkpoints = charter.get("checkpoints")
+    interval = checkpoints.get("interval_minutes") if isinstance(checkpoints, dict) else None
+    if not isinstance(checkpoints, dict) or not str(checkpoints.get("state_file", "")).strip() or isinstance(interval, bool) or not isinstance(interval, int) or interval < 1:
+        findings.append(_finding("CRITICAL", "NO_CHECKPOINTS", "checkpoints needs a state_file and a whole-number interval_minutes."))
+    if state is not None:
+        wanted = str(charter.get("autonomy_approval_id", "")).strip()
+        approvals = [a for a in state.get("approval_gates", []) if isinstance(a, dict) and str(a.get("action", "")).upper() == "AUTONOMY" and a.get("status") == "APPROVED"]
+        if not approvals:
+            findings.append(_finding("CRITICAL", "AUTONOMY_NOT_APPROVED", "No recorded AUTONOMY approval: grill the owner first (references/grill.md)."))
+        elif wanted and wanted not in {str(a.get("id", "")) for a in approvals}:
+            findings.append(_finding("CRITICAL", "AUTONOMY_APPROVAL_MISMATCH", f"The recorded AUTONOMY approval is not '{wanted}'."))
+    return findings
+
+
 def render_markdown(state: dict[str, Any]) -> str:
     report = criteria_report(state)
     lines = [
@@ -784,6 +950,15 @@ def build_parser() -> argparse.ArgumentParser:
     audit.add_argument("--inventory", type=Path, required=True)
     audit.add_argument("--output", type=Path, required=True)
 
+    gap = subparsers.add_parser("check-gap-register", help="Validate the gap register produced by auditing existing software.")
+    gap.add_argument("--register", type=Path, required=True)
+    gap.add_argument("--output", type=Path, required=True)
+
+    charter = subparsers.add_parser("validate-charter", help="Fail closed unless an unattended-run charter is safe and approved.")
+    charter.add_argument("--charter", type=Path, required=True)
+    charter.add_argument("--output", type=Path, required=True)
+    charter.add_argument("--state", type=Path, help="Work-order state; checks the recorded AUTONOMY approval.")
+
     repository = subparsers.add_parser("audit-repository", help="Detect a dirty target repository without changing it.")
     repository.add_argument("--repository", type=Path, required=True)
 
@@ -820,6 +995,15 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "audit-workflow":
             inventory = load_json(args.inventory)
             findings = audit_workflow(inventory)
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            args.output.write_text(json.dumps({"findings": findings}, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+            print(json.dumps({"findings": findings}, indent=2, sort_keys=True))
+            return 1 if any(item["severity"] == "CRITICAL" for item in findings) else 0
+        if args.command in {"check-gap-register", "validate-charter"}:
+            if args.command == "check-gap-register":
+                findings = check_gap_register(load_json(args.register))
+            else:
+                findings = validate_run_charter(load_json(args.charter), load_json(args.state) if args.state else None)
             args.output.parent.mkdir(parents=True, exist_ok=True)
             args.output.write_text(json.dumps({"findings": findings}, indent=2, sort_keys=True) + "\n", encoding="utf-8")
             print(json.dumps({"findings": findings}, indent=2, sort_keys=True))

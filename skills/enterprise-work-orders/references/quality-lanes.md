@@ -12,6 +12,7 @@ Enterprise work orders V8.6 reference. Extracted from AGENTS.md §5. Load when: 
 | U works as it looks | any UI | run the app; E2E click-through of every control; axe-core scan; Control & Journey audit (§7) | E2E results, a11y report, screenshots |
 | R review | before completion | independent review by a fresh session or human that did not write the code | findings fixed or recorded as exceptions |
 | S security | auth, RLS, tenant data, evidence, exports, outbound calls, dependencies | authz/RLS negative tests; repo's SAST and dependency audit; SBOM; pinned actions | findings with file and line; SBOM |
+| E AI behavior | a change to a prompt, model, tool set, retrieval, routing or AI workflow; any claim that the AI works | error analysis on realistic traces; a golden set; one check per failure kind; before and after runs (`ai-evals.md`) | model id, prompt version, golden-set hash, sample size, scores and run-to-run spread |
 | V verify | before any "done" claim | re-run every check fresh | command and result per criterion |
 | O ship and run | release orders | deploy checklist, tested migration rollback, runbook, health/version endpoint, alerts | each artifact; deploy is a hard stop except the automatic `main` pipeline deploy after an opt-in auto-merge (`auto-merge.md`) |
 

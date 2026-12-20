@@ -1,0 +1,33 @@
+{
+  "register_version": 1,
+  "subject": "Example customer portal (synthetic fixture)",
+  "source_revision": "0000000000000000000000000000000000000000",
+  "audited_at": "2026-01-01T00:00:00Z",
+  "coverage": {
+    "areas_checked": ["tenancy", "auth", "data", "ui", "tests"],
+    "areas_not_checked": ["infra", "ops"]
+  },
+  "gaps": [
+    {
+      "id": "G-001", "area": "tenancy", "severity": "CRITICAL", "status": "IN_ORDER",
+      "title": "Table invoices has no row-level security policy",
+      "order": "WO-2026-01-02-invoices-rls",
+      "evidence": [{"kind": "observation", "ref": "db/migrations/0004_invoices.sql:12", "environment": "LOCAL", "observed": "CREATE TABLE without ENABLE ROW LEVEL SECURITY"}]
+    },
+    {
+      "id": "G-002", "area": "ui", "severity": "HIGH", "status": "FIXED",
+      "title": "Export button has no handler",
+      "order": "WO-2026-01-03-export", "required_environment": "CI",
+      "evidence": [
+        {"kind": "observation", "ref": "web/src/Reports.tsx:88", "environment": "LOCAL", "observed": "onClick is a no-op"},
+        {"kind": "fix", "ref": "CI run 123: e2e export persists a file", "environment": "CI", "observed": "End-to-end export test passes"}
+      ]
+    },
+    {
+      "id": "G-003", "area": "docs", "severity": "MEDIUM", "status": "ACCEPTED",
+      "title": "Marketing page claims a regulatory certification",
+      "exception": "Owner approval AP-7: wording is fixed after launch",
+      "evidence": [{"kind": "observation", "ref": "site/index.html:40", "environment": "LOCAL", "observed": "page says certified"}]
+    }
+  ]
+}

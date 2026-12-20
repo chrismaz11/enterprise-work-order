@@ -1,0 +1,20 @@
+{
+  "charter_version": 1,
+  "order": "WO-2026-01-04-example",
+  "run_id": "RUN-2026-01-04-night",
+  "autonomy_approval_id": "grill-WO-2026-01-04-example",
+  "window": {"max_wall_clock_minutes": 240},
+  "budget": {"max_spend_usd": 0, "max_prs": 2, "max_commits": 40},
+  "allowed_actions": ["read_repo", "edit_files", "run_tests", "create_branch", "commit", "push_feature_branch", "open_draft_pr", "write_work_order_files"],
+  "stop_conditions": [
+    "any hard stop or gated action is needed",
+    "the same command fails twice the same way",
+    "a test count drops or a check is skipped",
+    "budget or window reaches 80 percent",
+    "the working tree has changes this run did not make"
+  ],
+  "checkpoints": {"state_file": "work-orders/STATE.md", "interval_minutes": 30},
+  "report": "Draft PR description and work-orders/STATE.md, written at every checkpoint and at the end",
+  "kill_switch": "Close the draft PR or create work-orders/STOP; the run checks for it between steps",
+  "data_boundary": "Synthetic fixtures only; no real client data in context"
+}

@@ -9,9 +9,11 @@ It exists because agent builds kept "passing" while the product was hollow: gree
 - **Three weights of work.** *Mini* orders for one-file changes, *full* orders for anything with a blast radius, and *book mode* for a whole product, where every order is drafted and the build sequence is compiled from the dependency graph before any code is written.
 - **A deterministic engine** (`scripts/work_order.py`, Python 3 standard library only). Canonical JSON state per order, a strict lifecycle state machine, evidence by environment (`LOCAL` < `CI` < `PREVIEW` < `STAGING` < `LIVE`), fail-closed checks on gated actions, and rejection of credential-shaped content.
 - **Hard stops that need a live human yes.** These cover production, spending, deletion, external messages, credentials and publishing. No sandbox setting or earlier note counts as approval.
-- **Quality lanes:** T (tests first), A (design/ADR), D (debug), U (works as it looks), R (independent review), S (security), V (verify) and O (ship and run). They come with hollow-test guards and a "real, not mock" UI audit.
+- **Quality lanes:** T (tests first), A (design/ADR), D (debug), U (works as it looks), R (independent review), S (security), V (verify), O (ship and run) and E (AI behavior). They come with hollow-test guards and a "real, not mock" UI audit.
 - **Continuity across sessions** (`work-orders/STATE.md`), verification that the session is pointed at the right account (`targets.json`), and optional sync to an issue tracker.
 - **RFP mode** for responding to RFPs and security questionnaires, with a compliance matrix and an honesty gate.
+- **Audit mode for existing software.** A read-only review produces a gap register (`check-gap-register` validates it); fixes become orders that cite the gaps they close.
+- **Unattended runs on a leash.** A run charter (allowlisted actions, time and budget limits, stop conditions, a kill switch) is validated with `validate-charter` and needs the owner's recorded approval first.
 
 ## Install
 
@@ -74,6 +76,7 @@ python3 tests/forward_test.py --artifacts /tmp/ewo-forward
 
 - The engine checks records; it cannot see your app. Evidence is only as good as the commands behind it, which is why lanes R and V exist.
 - RFP mode has not been through a graded evaluation yet, so treat its first real run as calibration.
+- Audit mode, lane E and the run charter are new in V8.8. Their checks are tested, including tests that break the code on purpose and must fail; a first real-world run is calibration.
 - Nothing in this skill makes any compliance claim (SOC 2, HIPAA, PCI or other) about software built with it.
 
 ## License

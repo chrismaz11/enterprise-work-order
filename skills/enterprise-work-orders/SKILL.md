@@ -3,7 +3,7 @@ name: enterprise-work-orders
 description: "Create, execute, verify, resume, and close enterprise work orders for software changes, readiness reviews, and operational tasks. Use whenever a request needs durable scope, authorization, implementation, validation, evidence, approval gates, or production-readiness decisions: multi-file changes, new features, services, endpoints or integrations, anything touching auth, tenancy, migrations, money, external communication, deletion, or evidence/crypto handling, anything tied to a contract, SOW, ticket or RFP, and any 'plan the whole thing' build. Do not use for a one-file mechanical change (rename, copy tweak, version bump): handle that as a mini work order (references/work-orders.md)."
 ---
 
-# Enterprise Work Orders V8.7
+# Enterprise Work Orders V8.8
 
 A request says "build X". A work order says what X is for, what binds it, where the work happens, what tools it may use, how both sides will know it is done, and when to stop and ask.
 
@@ -31,6 +31,9 @@ python3 "$ENGINE" --help
 | `continuity.md` | session start or end; resuming; status view |
 | `grill.md` | before drafting a full order or a book; before autopilot, unattended building or auto-merge; the owner says "grill me" |
 | `research.md` | choosing an approach, library, API or data model; autopilot; dependency upkeep |
+| `audit-existing.md` | finishing, hardening or taking over existing software; "what is left to do"; a gap inventory (a `REVIEW` order) |
+| `ai-evals.md` | an order touching a prompt, model, tool, retrieval or AI workflow; any claim that the AI works (lane E) |
+| `unattended-runs.md` | any run without the owner present: scheduled, cloud or overnight; autopilot |
 | `auto-merge.md` | about to merge a PR, only if the project's `AGENTS.md` turned auto-merge on |
 | `book.md`, `rfp.md` | book mode; answering an RFP, RFQ, tender or security questionnaire |
 | `template.md`, `guardrails.md` | drafting an order; the guardrails pack |
@@ -63,7 +66,7 @@ Initialize canonical JSON with `python3 "$ENGINE" init`; run `validate` after ev
 
 ## Authority
 
-Implementation authority covers ordinary, safe, in-scope editing and testing only. Apart from the project's opt-in auto-merge rule (`auto-merge.md`), which applies only when the project's `AGENTS.md` turns it on, it never covers deployment, production-data migration, credential changes, spending, external communication, merges, deletion, installation or replacement. Run `python3 "$ENGINE" check-action` and fail closed until an explicit approval is recorded with `record-approval`. Autonomy is gated too: `AUTONOMY` is recorded only after the grill (`grill.md`); without it, autopilot, unattended building and auto-merge do not run. Preserve dirty repositories and unrelated changes. Never record secrets; the engine rejects credential-like content.
+Implementation authority covers ordinary, safe, in-scope editing and testing only. Apart from the project's opt-in auto-merge rule (`auto-merge.md`), which applies only when the project's `AGENTS.md` turns it on, it never covers deployment, production-data migration, credential changes, spending, external communication, merges, deletion, installation or replacement. Run `python3 "$ENGINE" check-action` and fail closed until an explicit approval is recorded with `record-approval`. Autonomy is gated too: `AUTONOMY` is recorded only after the grill (`grill.md`); without it, autopilot, unattended building and auto-merge do not run. An unattended run also needs a validated run charter (`unattended-runs.md`). Preserve dirty repositories and unrelated changes. Never record secrets; the engine rejects credential-like content.
 
 Two regulated-data rules stay inline because they are the highest risk (the rest are in `regulated-data.md`):
 
@@ -85,7 +88,7 @@ Record evidence as `LOCAL`, `CI`, `PREVIEW`, `STAGING`, `LIVE`, `BLOCKED` or `UN
 ## Execution surfaces
 
 - **Interactive (CLI, IDE, app):** ask in chat, one question at a time, recommended option first, numbered options so a one-word answer works.
-- **Cloud, non-interactive or scheduled:** nobody can answer mid-run. Treat it as unattended (Step 4 fallback). Without `AUTONOMY` approved, do only the sweep and the draft order, persist the grill questions in the order and `work-orders/STATE.md`, and end with the first one. With it, do all safe in-scope work, persist every open question, open or update a **draft** PR, and end with the single next question for the owner. Silence is never approval.
+- **Cloud, non-interactive or scheduled:** nobody can answer mid-run. Treat it as unattended (Step 4 fallback). Without `AUTONOMY` approved, do only the sweep and the draft order, persist the grill questions in the order and `work-orders/STATE.md`, and end with the first one. With it and a validated run charter (`unattended-runs.md`), do all safe in-scope work, persist every open question, open or update a **draft** PR, and end with the single next question for the owner. Silence is never approval.
 - **Sandbox and approval modes are a floor, not a grant.** A permissive sandbox does not authorize any gated action; only the owner's explicit yes recorded with `record-approval` does.
 
 ## Gotchas this skill exists to prevent
@@ -102,7 +105,7 @@ Tactical work gets the change working today; strategic work leaves the system ea
 
 ## Procedure
 
-**Weigh it first.** **Strategy:** a "one-file" change to a shared interface, schema or domain term is a full order. *Mini work order:* a one-file, low-risk, mechanical change (rename, copy tweak, version bump). State objective, done-check and any assumption in one short block, do it, show the verification output; no file, no questions unless something material surfaces. *Full work order:* everything else with a blast radius beyond one file, and anything touching auth, tenancy, migrations, money movement, external communication, deletion or evidence/cryptographic handling, or tied to a contract, SOW or ticket. If unsure, use the full order. *Book mode:* three or more interdependent orders (a new product, a rebuild, "plan the whole thing"). Read `book.md`: draft every order with no execution, compile `work-orders/PLAN.md` from the dependency graph, get the plan approved as its own checkpoint, then execute in plan order, recompiling when execution disagrees with the plan. Build order is a property of the whole book, not of any single order. For an RFP, RFQ, tender or security questionnaire the owner must respond to, also read `rfp.md`; submission is always a hard stop.
+**Weigh it first.** **Strategy:** a "one-file" change to a shared interface, schema or domain term is a full order. *Mini work order:* a one-file, low-risk, mechanical change (rename, copy tweak, version bump). State objective, done-check and any assumption in one short block, do it, show the verification output; no file, no questions unless something material surfaces. *Full work order:* everything else with a blast radius beyond one file, and anything touching auth, tenancy, migrations, money movement, external communication, deletion or evidence/cryptographic handling, or tied to a contract, SOW or ticket. If unsure, use the full order. *Book mode:* three or more interdependent orders (a new product, a rebuild, "plan the whole thing"). Read `book.md`: draft every order with no execution, compile `work-orders/PLAN.md` from the dependency graph, get the plan approved as its own checkpoint, then execute in plan order, recompiling when execution disagrees with the plan. Build order is a property of the whole book, not of any single order. *Existing software to finish or take over:* audit it first (`audit-existing.md`); the gap register becomes the book. For an RFP, RFQ, tender or security questionnaire the owner must respond to, also read `rfp.md`; submission is always a hard stop.
 
 1. **Sweep context once, then grill the owner, before drafting.** **Strategy:** collect the project's own design memory (glossary, ADRs, module boundaries, `AGENTS.md`) and use its words; the grill puts interfaces and their owners on the table before any task is written, and keeps that memory current. Read what is available: `AGENTS.md` files along the path, repo layout and the modules the change touches, conventions (types, tests, validation, error handling), any contract, SOW or ticket, prior ADRs, environment and deploy configuration (`.env.example`, CI workflows, `vercel.json`, Supabase migrations). Record findings as pointers in §2 of the order; never ask the owner for something discoverable. Produce the candidate work locations (the two or three directories or modules where the change most plausibly lands) and the relevant permissions for Step 4. Then grill per `grill.md`, in the same session: the sweep answers the facts, the owner answers the decisions, and the owner's confirmation of the shared understanding records `AUTONOMY`. The glossary terms and ADRs the grill settles are written to the repository in the first slice.
 

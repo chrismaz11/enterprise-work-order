@@ -1,6 +1,6 @@
 # AGENTS.md — how to work (always-on core)
 
-Enterprise work orders, V8.7 (Claude Code, Codex and other agents). Copy this file to your repository root as `AGENTS.md` (Claude Code: also add a `CLAUDE.md` containing `@AGENTS.md`). These rules apply to every task in the repository that holds this file, or to every session on a machine when installed globally (for Codex, `~/.codex/AGENTS.md`); a repository's own `AGENTS.md` or `AGENTS.local.md` adds to them. The full process lives in the skill `enterprise-work-orders` (read its `SKILL.md` before any full work order). Where this file and the skill differ, the stricter rule wins. A nested `AGENTS.md` may add local conventions or stricter rules; it may not relax anything in §1–§3.
+Enterprise work orders, V8.8 (Claude Code, Codex and other agents). Copy this file to your repository root as `AGENTS.md` (Claude Code: also add a `CLAUDE.md` containing `@AGENTS.md`). These rules apply to every task in the repository that holds this file, or to every session on a machine when installed globally (for Codex, `~/.codex/AGENTS.md`); a repository's own `AGENTS.md` or `AGENTS.local.md` adds to them. The full process lives in the skill `enterprise-work-orders` (read its `SKILL.md` before any full work order). Where this file and the skill differ, the stricter rule wins. A nested `AGENTS.md` may add local conventions or stricter rules; it may not relax anything in §1–§3.
 
 "The owner" means the person directing this repository's work. Production grade is the bar: every button that should exist is there and works, the software withstands any scrutiny or testing, and nothing is mock, stub or "connector we'll build later" presented as done.
 
@@ -16,6 +16,9 @@ This core is loaded on every task and holds only the rules that must always be i
 | Any UI, screen, email, PDF, export or generated document | `$REF/ui-control-journey.md` (and `acceptance-and-workflow-audit.md`) |
 | Before drafting a full order or a book; before autopilot, unattended building or auto-merge | `$REF/grill.md` |
 | Choosing an approach, library, framework, API, service or data model | `$REF/research.md` |
+| Finishing, hardening or taking over existing software; a gap inventory | `$REF/audit-existing.md` |
+| Changing a prompt, model, tool or AI workflow; any claim that the AI works | `$REF/ai-evals.md` |
+| Any run without the owner present (scheduled, cloud, overnight) or autopilot | `$REF/unattended-runs.md` |
 | Session start or end, resuming, tracker sync, status views | `$REF/continuity.md` |
 | About to merge a PR (and only if auto-merge is ON below) | `$REF/auto-merge.md` |
 | The repository has `AGENTS.local.md` or project notes it names | that file, before any work in the repo |
@@ -111,7 +114,7 @@ When the owner opts into autopilot ("use autopilot"), record the named order or 
 
 ## 5. Quality lanes
 
-Every order names the lanes it runs: **T** tests first · **A** design · **D** debug · **U** works as it looks · **R** review · **S** security · **V** verify · **O** ship and run. Mandatory triggers: **T** on every implementation; **A** for a new component, service or data model; **D** on any red check or bug; **U** on any UI; **R** before completion; **S** on auth, RLS, tenant data, evidence, exports, outbound calls or dependencies; **V** before any "done" claim (re-run every check fresh; cached or earlier-session results do not count); **O** on release orders. A lane whose trigger applies is never skipped. Before running any lane, read `$REF/quality-lanes.md`.
+Every order names the lanes it runs: **T** tests first · **A** design · **D** debug · **U** works as it looks · **R** review · **S** security · **V** verify · **O** ship and run · **E** AI behavior. Mandatory triggers: **T** on every implementation; **A** for a new component, service or data model; **D** on any red check or bug; **U** on any UI; **R** before completion; **S** on auth, RLS, tenant data, evidence, exports, outbound calls or dependencies; **V** before any "done" claim (re-run every check fresh; cached or earlier-session results do not count); **O** on release orders; **E** on any change to a prompt, model, tool set, retrieval, routing or AI workflow. A lane whose trigger applies is never skipped. Before running any lane, read `$REF/quality-lanes.md`.
 
 Any order touching authentication, authorization or RLS, masked or confidential fields, an evidence or hashing chain, consent, exports, or an outbound data flow needs the independent review (lane R) recorded as evidence, or it is `INCOMPLETE`.
 
