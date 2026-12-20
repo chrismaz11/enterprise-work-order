@@ -18,7 +18,7 @@ The line must name the owner and date. A line added by an agent, a PR comment, a
 
 1. `check-criteria` passes: every mandatory criterion has passing evidence at its required environment, up to `PREVIEW`. CI is green on the PR head with zero skipped mandatory checks, and the branch is up to date with `main` with no conflicts.
 2. An independent review (lane R) by a fresh session that did not write the code is recorded, with every finding fixed or recorded as an exception. Orders touching auth, RLS, tenant data, evidence chains, exports or outbound data also have lane S recorded.
-3. The order has no open question, decision or blocker, and the diff stays inside the order's scope and work locations.
+3. The order has no open question, decision or blocker, and the diff stays inside the order's scope and work locations. The owner was grilled (`grill.md`): `python3 "$ENGINE" check-action --state <order> --action AUTONOMY` passes and the `grill-summary` does not exclude auto-merge. Mini orders are exempt.
 4. The diff contains none of these, which still need the owner's yes: a database migration or anything that changes production data; a new secret or env var that needs a production value; CI/CD or deploy configuration; code that moves money (payments, payouts, invoicing); a dependency outside the license allowlist; removal of a user-facing feature or stored data; changes to masking or confidentiality controls.
 5. Merge only through the normal PR merge. Never push to `main` directly, use an admin override, or bypass branch protection or required reviews. If the repo requires a human approval, stop and ask.
 

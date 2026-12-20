@@ -1,7 +1,7 @@
 {
   "name": "enterprise-work-orders",
   "displayName": "Enterprise Work Orders",
-  "version": "8.6.0",
+  "version": "8.7.0",
   "description": "Turns software requests into auditable work orders for AI coding agents: scoped, authorized, built in verifiable increments, and closed only on evidence.",
   "author": {
     "name": "Lake View Labs LLC",

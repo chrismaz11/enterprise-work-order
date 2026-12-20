@@ -39,6 +39,9 @@ LIFECYCLE = {
 GATED_ACTIONS = {
     "DEPLOYMENT", "MIGRATION", "CREDENTIAL_CHANGE", "SPENDING", "EXTERNAL_COMMUNICATION",
     "DELETION", "PRODUCTION_DATA", "MERGE", "INSTALLATION", "REPLACEMENT",
+    # Autonomous running (autopilot decisions, unattended building, auto-merge) is itself gated:
+    # the owner is grilled first and approves, see references/grill.md.
+    "AUTONOMY",
 }
 PLACEHOLDER_RE = re.compile(r"(?i)(\bTODO\b|\bTBD\b|\bFIXME\b|\bREPLACE_ME\b|<[^>\n]+>)")
 ENGINE_ROOT = Path(__file__).resolve().parents[1]
@@ -920,6 +923,8 @@ def main(argv: list[str] | None = None) -> int:
                 entry["reason"] = args.reason or ""
             if scan_secrets(entry):
                 raise WorkOrderError("Refusing credential-like decision content")
+            if args.topic == "decision-mode" and args.decision.strip().lower().startswith("autopilot"):
+                require_action_approval(state, "AUTONOMY")
             state["decisions"].append(entry)
             contradictions = contradiction_findings(state)
             supersession = supersession_findings(state)
