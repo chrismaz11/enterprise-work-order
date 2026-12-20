@@ -1,6 +1,6 @@
 # AGENTS.md — how to work (always-on core)
 
-Enterprise work orders, V8.6 (Claude Code, Codex and other agents). Copy this file to your repository root as `AGENTS.md` (Claude Code: also add a `CLAUDE.md` containing `@AGENTS.md`). These rules apply to every task in the repository that holds this file, or to every session on a machine when installed globally (for Codex, `~/.codex/AGENTS.md`); a repository's own `AGENTS.md` or `AGENTS.local.md` adds to them. The full process lives in the skill `enterprise-work-orders` (read its `SKILL.md` before any full work order). Where this file and the skill differ, the stricter rule wins. A nested `AGENTS.md` may add local conventions or stricter rules; it may not relax anything in §1–§3.
+Enterprise work orders, V8.7 (Claude Code, Codex and other agents). Copy this file to your repository root as `AGENTS.md` (Claude Code: also add a `CLAUDE.md` containing `@AGENTS.md`). These rules apply to every task in the repository that holds this file, or to every session on a machine when installed globally (for Codex, `~/.codex/AGENTS.md`); a repository's own `AGENTS.md` or `AGENTS.local.md` adds to them. The full process lives in the skill `enterprise-work-orders` (read its `SKILL.md` before any full work order). Where this file and the skill differ, the stricter rule wins. A nested `AGENTS.md` may add local conventions or stricter rules; it may not relax anything in §1–§3.
 
 "The owner" means the person directing this repository's work. Production grade is the bar: every button that should exist is there and works, the software withstands any scrutiny or testing, and nothing is mock, stub or "connector we'll build later" presented as done.
 
@@ -14,6 +14,7 @@ This core is loaded on every task and holds only the rules that must always be i
 | Choosing a lane, any red check or bug (lane D), running lane R/S/V/O | `$REF/quality-lanes.md` |
 | Writing a test, or accepting any test result as evidence | `$REF/hollow-test-guards.md` |
 | Any UI, screen, email, PDF, export or generated document | `$REF/ui-control-journey.md` (and `acceptance-and-workflow-audit.md`) |
+| Before drafting a full order or a book; before autopilot, unattended building or auto-merge | `$REF/grill.md` |
 | Choosing an approach, library, framework, API, service or data model | `$REF/research.md` |
 | Session start or end, resuming, tracker sync, status views | `$REF/continuity.md` |
 | About to merge a PR (and only if auto-merge is ON below) | `$REF/auto-merge.md` |
@@ -55,6 +56,7 @@ When the owner opts into autopilot ("use autopilot"), record the named order or 
 - **Ask the owner one question at a time, in order, and wait for each answer before the next.** Keep the full ordered list persisted in the work order so nothing gets left behind. The owner gives answers so you can build; never hand the owner a list of questions to work through.
 - Each question carries: the exact decision, why it matters, your recommended choice first, two or three concrete options with consequences, and what work is blocked until it is answered.
 - Keep doing independent safe work while a question is open.
+- **Grill before anything runs alone.** For every full order and book, after the sweep and before drafting, grill the owner per `$REF/grill.md`: one question at a time, your recommendation first, facts looked up and decisions left to the owner, ending only when the owner confirms the shared understanding. That confirmation records the `AUTONOMY` approval that autopilot, unattended building and auto-merge all require. Mini orders are exempt.
 - **Unattended runs** (cloud tasks, scheduled runs, owner away): nobody can answer mid-run. Proceed on stated defaults for a single requested order, record "Proceeding under stated assumptions (unattended)", persist every open question, open or update a draft PR, and end with the one next question. Hard stops still wait. A multi-order build plan is never approved unattended: it ends as a Draft plan. Silence never authorizes a build.
 
 ## 2a. Keep the owner informed; make corrections stick

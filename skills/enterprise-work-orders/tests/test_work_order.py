@@ -344,6 +344,36 @@ class WorkOrderEngineTests(unittest.TestCase):
             self.assertNotEqual(self.run_cli("record-decision", "--state", path, "--topic", "Database", "--decision", "Use SQLite", "--provenance", "owner chat", "--decided-by", "owner", "--supersedes", "D1"), 0)
             self.assertEqual(len(load_json(path)["decisions"]), 1)
 
+    def test_autonomy_is_a_gated_action_disallowed_by_default(self):
+        state = self.make_state()
+        self.assertIn("AUTONOMY", state["authorization_scope"]["disallowed"])
+        with self.assertRaisesRegex(WorkOrderError, "Approval required.*AUTONOMY"):
+            require_action_approval(state, "AUTONOMY")
+        state["approval_gates"].append({"id": "grill-WO-test", "action": "AUTONOMY", "status": "APPROVED", "approver": "test-owner"})
+        require_action_approval(state, "AUTONOMY")
+
+    def test_autopilot_decision_is_refused_until_the_owner_has_been_grilled(self):
+        state = self.make_state()
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "state.json"
+            save_json(path, state)
+            args = ("record-decision", "--state", path, "--topic", "decision-mode", "--provenance", "owner chat", "--decided-by", "owner")
+            self.assertNotEqual(self.run_cli(*args, "--decision", "Autopilot for order WO-test until close"), 0)
+            self.assertEqual(load_json(path)["decisions"], [])
+            self.assertEqual(self.run_cli("record-approval", "--state", path, "--action", "AUTONOMY", "--approver", "test-owner", "--approval-id", "grill-WO-test"), 0)
+            self.assertEqual(self.run_cli(*args, "--decision", "autopilot for order WO-test until close"), 0)
+            self.assertEqual(len(load_json(path)["decisions"]), 1)
+
+    def test_interactive_decision_mode_and_unrelated_topics_are_not_gated(self):
+        state = self.make_state()
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "state.json"
+            save_json(path, state)
+            common = ("--provenance", "owner chat", "--decided-by", "owner")
+            self.assertEqual(self.run_cli("record-decision", "--state", path, "--topic", "decision-mode", "--decision", "interactive for order WO-test", *common), 0)
+            self.assertEqual(self.run_cli("record-decision", "--state", path, "--topic", "Tooling", "--decision", "Autopilot stays out of scope for the data migration", *common), 0)
+            self.assertEqual(len(load_json(path)["decisions"]), 2)
+
     def test_package_with_file_missing_from_manifest_is_rejected(self):
         import zipfile
         with tempfile.TemporaryDirectory() as directory:
